@@ -2141,7 +2141,7 @@ def add_irc7_columns():
     if not isinstance(new_columns, list) or not new_columns:
         return jsonify({"error": "'columns' must be a non-empty list"}), 400
 
-    valid_types = (IRC7_COLUMN_TYPE_TEXT, IRC7_COLUMN_TYPE_NUMBER, IRC7_COLUMN_TYPE_PARAGRAPH, IRC7_COLUMN_TYPE_CHECKBOX)
+    valid_types = (IRC7_COLUMN_TYPE_NUMBER, IRC7_COLUMN_TYPE_CHECKBOX)
 
     # Current table order; new columns get spliced into this list.
     ordered = IRC7Column.query.order_by(IRC7Column.sort_order.asc()).all()
@@ -2149,7 +2149,7 @@ def add_irc7_columns():
     created = []
     for col in new_columns:
         name = (col.get("name") or "").strip()
-        col_type = col.get("type") or IRC7_COLUMN_TYPE_TEXT
+        col_type = col.get("type") or IRC7_COLUMN_TYPE_NUMBER
         group_name = (col.get("groupName") or "").strip() or None
         if not name:
             continue
@@ -2208,6 +2208,28 @@ def edit_irc7_column(column_id):
 
     # Checkbox values ("1"/NULL) aren't meaningful as text/number/paragraph
     # content and vice versa, so switching to or from a checkbox column
+@app.route("/irc/irc7/columns/order", methods=["POST"])
+def reorder_irc7_columns():
+    """Saves the left-to-right column order chosen in the Edit Columns
+    modal. Expected JSON body: { "ids": [every column id, in order] }.
+    Cell values are keyed by column id, so they move with their column."""
+    ids = (request.get_json(silent=True) or {}).get("ids")
+    columns = {c.id: c for c in IRC7Column.query.all()}
+    if (
+        not isinstance(ids, list)
+        or not all(isinstance(i, int) for i in ids)
+        or sorted(ids) != sorted(columns)
+    ):
+        return jsonify({"error": "Column list is out of date. Reload the page."}), 409
+
+    for position, column_id in enumerate(ids, start=1):
+        columns[column_id].sort_order = position
+    db.session.commit()
+
+    ordered = sorted(columns.values(), key=lambda c: c.sort_order)
+    return jsonify({"allColumns": [c.to_dict() for c in ordered]}), 200
+
+
     # clears that column's stored values (every year) instead of leaving
     # values that would be misread under the new type.
     if col_type != column.type and IRC7_COLUMN_TYPE_CHECKBOX in (col_type, column.type):
@@ -2321,6 +2343,26 @@ def reset_irc7_data():
         IRC7Column outright, which cascades to delete all of its cell
         values too (see the FK relationship in models.py) -- across
         every year, not just the one passed in, since a deleted column
+
+
+@app.route("/irc/irc7/column/<int:column_id>/check-all", methods=["POST"])
+def check_all_irc7_column(column_id):
+    data = request.get_json(silent=True) or {}
+    year = data.get("year") or _current_year()
+    column = IRC7Column.query.get(column_id)
+    if column is None or column.type != IRC7_COLUMN_TYPE_CHECKBOX:
+        return jsonify({"error": "Checkbox column not found"}), 404
+
+    value = "1" if data.get("checked") is True else None
+    cells = {c.row_id: c for c in IRC7CellValue.query.filter_by(column_id=column_id, year=year)}
+    for row in IRC7Row.query.all():
+        cell = cells.get(row.id)
+        if cell is None:
+            cell = IRC7CellValue(row_id=row.id, column_id=column_id, year=year)
+            db.session.add(cell)
+        cell.value = value
+    db.session.commit()
+    return jsonify({"columnId": column_id, "year": year, "value": value}), 200
         no longer exists for any year. IRC7Row (fixed schools) is still
         never touched; only user-added columns/groups and their data.
     """

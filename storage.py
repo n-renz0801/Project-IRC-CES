@@ -202,6 +202,7 @@ _SCHOOLS_SEED = [
     ("Jesus S. Cabarrus ES", "elementary"),
     ("Juan Sumulong ES", "elementary"),
     ("Kaila ES", "elementary"),
+    ("Kaila Integrated School", "secondary"),
     ("Kaysakat ES", "elementary"),
     ("Kaysakat NHS", "secondary"),
     ("Knights of Columbus ES", "elementary"),
@@ -233,6 +234,7 @@ _SCHOOLS_SEED = [
     ("San Joseph ES", "elementary"),
     ("San Juan NHS", "secondary"),
     ("San Luis ES", "elementary"),
+    ("San Luis NHS", "secondary"),
     ("San Roque NHS", "secondary"),
     ("San Ysiro ES", "elementary"),
     ("Sapinit ES", "elementary"),
@@ -290,13 +292,11 @@ _IRC7_ROWS_SEED = [
     ("342175", "Antipolo City Senior HS", "Secondary", "I-A", "non-DEDP", "Large"),
     ("500392", "Antipolo City SPED Center", "Elementary", "I-B", "non-DEDP", "Small"),
     ("301418", "Antipolo NHS", "Secondary", "I-A", "DEDP", "Very Large"),
-    ("500391", "Apia Integrated School", "Elementary", "II-F", "non-DEDP", "Small"),
     ("500391", "Apia Integrated School", "Secondary", "II-F", "non-DEDP", "Small"),
     ("109319", "Bagong Nayon I ES", "Elementary", "I-A", "DEDP", "Very Large"),
     ("109320", "Bagong Nayon II ES", "Elementary", "I-B", "DEDP", "Very Large"),
     ("301419", "Bagong Nayon II NHS", "JHS with SHS", "I-B", "DEDP", "Very Large"),
     ("109321", "Bagong Nayon IV ES", "Elementary", "I-B", "DEDP", "Very Large"),
-    ("501119", "Binayoyo Integrated School", "Elementary", "II-F", "non-DEDP", "Small"),
     ("501119", "Binayoyo Integrated School", "Secondary", "II-F", "non-DEDP", "Small"),
     ("109335", "Cabading ES", "Elementary", "II-D", "non-DEDP", "Small"),
     ("109348", "Calawis ES", "Elementary", "II-F", "non-DEDP", "Small"),
@@ -308,13 +308,14 @@ _IRC7_ROWS_SEED = [
     ("301420", "Cupang NHS", "Secondary", "II-C", "non-DEDP", "Large"),
     ("109324", "Dalig ES", "Elementary", "II-A", "non-DEDP", "Small"),
     ("321506", "Dalig NHS", "JHS with SHS", "II-B", "DEDP", "Large"),
-    (None, "Dela Paz ES", "Elementary", "I-A", "DEDP", "Large"),
+    ("109325", "Dela Paz ES", "Elementary", "I-A", "DEDP", "Large"),
     ("321505", "Dela Paz NHS", "JHS with SHS", "I-A", "non-DEDP", "Large"),
     ("109326", "Inuman ES", "Elementary", "II-D", "non-DEDP", "Large"),
     ("109350", "Isaias S. Tapales ES", "Elementary", "II-B", "non-DEDP", "Very Large"),
     ("109351", "Jesus S. Cabarrus ES", "Elementary", "II-B", "DEDP", "Large"),
     ("109327", "Juan Sumulong ES", "Elementary", "II-A", "DEDP", "Very Large"),
-    ("109328", "Kaila ES", "Elementary", "II-A", "non-DEDP", "Medium"),
+    ("109328", "Kaila ES", "Elementary", "II-A", "non-DEDP", "Small"),
+    ("503067", "Kaila Integrated School", "Secondary", "II-A", "non-DEDP", "Medium"),
     ("109352", "Kaysakat ES", "Elementary", "II-G", "DEDP", "Small"),
     ("301421", "Kaysakat NHS", "JHS with SHS", "II-G", "non-DEDP", "Small"),
     ("230003", "Knights of Columbus ES", "Elementary", "II-A", "non-DEDP", "Medium"),
@@ -346,6 +347,7 @@ _IRC7_ROWS_SEED = [
     ("109359", "San Joseph ES", "Elementary", "II-G", "non-DEDP", "Small"),
     ("301427", "San Juan NHS", "JHS with SHS", "II-F", "non-DEDP", "Medium"),
     ("109340", "San Luis ES", "Elementary", "II-D", "non-DEDP", "Medium"),
+    ("306573", "San Luis NHS", "Secondary", "II-D", "non-DEDP", "Small"),
     ("301425", "San Roque NHS", "JHS with SHS", "II-A", "non-DEDP", "Very Large"),
     ("109360", "San Ysiro ES", "Elementary", "II-G", "non-DEDP", "Small"),
     ("109341", "Sapinit ES", "Elementary", "II-F", "non-DEDP", "Medium"),
@@ -364,6 +366,16 @@ def seed_irc7_rows():
     so it's safe to re-run and won't create duplicates or touch existing
     rows' data. Run once after `db.create_all()` (see app.py's `init-db`
     CLI command)."""
+    # Remove the two DLC Elementary rows dropped from the seed list.
+    for row in IRC7Row.query.filter(
+        IRC7Row.school_name.in_(["Apia Integrated School", "Binayoyo Integrated School"]),
+        IRC7Row.curricular_offering == "Elementary",
+    ).all():
+        for cell in row.cell_values:
+            db.session.delete(cell)
+        db.session.delete(row)
+    db.session.commit()
+
     existing_pairs = {
         (name, offering)
         for (name, offering) in db.session.query(
@@ -388,5 +400,18 @@ def seed_irc7_rows():
     if new_rows:
         db.session.bulk_save_objects(new_rows)
         db.session.commit()
+
+    # School ID, DLC and classification can't be edited in the app, so existing
+    # rows take them from the seed list. Ticks and typed cells are untouched.
+    seed_order = {(r[1], r[2]): i for i, r in enumerate(_IRC7_ROWS_SEED)}
+    for row in db.session.query(IRC7Row).all():
+        key = (row.school_name, row.curricular_offering)
+        if key in seed_order:
+            row.sort_order = seed_order[key]
+            seed = _IRC7_ROWS_SEED[seed_order[key]]
+            row.school_id_code = seed[0]
+            row.dlc = seed[3]
+            row.classification = seed[5]
+    db.session.commit()
 
     return len(new_rows)

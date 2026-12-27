@@ -20,6 +20,7 @@
   const topScrollbar = document.getElementById("irc7TopScrollbar");
   const topScrollbarInner = document.getElementById("irc7TopScrollbarInner");
   const bottomSentinel = document.getElementById("irc7BottomSentinel");
+  const filterBar = document.getElementById("irc7FilterBar");
 
   const addColumnBtn = document.getElementById("addColumnBtn");
   const addColumnBtnLabel = document.getElementById("addColumnBtnLabel");
@@ -72,10 +73,10 @@
   // Minimum pixel width for each column type. Every added column (grouped
   // or standalone) gets a <col data-min-width="..."> using one of these.
   const ADDED_COLUMN_MIN_WIDTH = {
-    text: 140,
-    number: 100,
-    paragraph: 220,
-    checkbox: 80,
+    text: 90,
+    number: 70,
+    paragraph: 130,
+    checkbox: 56,
   };
 
   // ---------- Data model for added groups/columns ----------
@@ -114,7 +115,13 @@
   //    give each column exactly its minimum (px) — columns stop
   //    shrinking, and the wrapper's overflow-x: auto makes it scroll.
   function recalcLayout() {
-    const cols = Array.from(colgroup.children);
+    // Apply the column filter first so hidden columns are excluded from
+    // the width maths below.
+    applyFilter();
+
+    const cols = Array.from(colgroup.children).filter(
+      (c) => c.style.display !== "none",
+    );
     if (cols.length > 0) {
       const minWidths = cols.map((c) => parseFloat(c.dataset.minWidth) || 100);
       const totalMin = minWidths.reduce((sum, w) => sum + w, 0);
@@ -146,9 +153,12 @@
     // affect both the sticky offsets and the duplicate top scrollbar,
     // so keep them in lockstep with every layout pass rather than
     // hunting down every call site that changes the table's shape.
+    columns.forEach((col) => syncHeaderToggle(col.id));
     updateStickyOffsets();
     updateFrozenOffsets();
     syncTopScrollbarWidth();
+    renderFilterBar();
+    autosizeAllTextareas();
   }
 
   let resizeTimer = null;
@@ -293,6 +303,222 @@
     updateStickyOffsets();
   }
 
+  // ================= WRAPPING TEXT CELLS =================
+  // Text and paragraph cells are <textarea>s that grow with their
+  // content, so long entries wrap and stay fully visible instead of
+  // being cut off. Re-measured whenever column widths change.
+  function autosizeTextarea(el) {
+    // Hidden (filtered-out) cells measure 0 -- they're re-sized when shown.
+    if (!el.offsetParent) return;
+    el.style.height = "auto";
+    el.style.height = el.scrollHeight + "px";
+  }
+
+  function autosizeAllTextareas() {
+    tbody
+      .querySelectorAll("textarea.irc7-cell-input")
+      .forEach(autosizeTextarea);
+  }
+
+  // ================= GROUP COLORS =================
+  // Each group gets one of four accent colors (stable per group name);
+  // standalone columns share a neutral slate. The class only sets a
+  // --gc custom property -- irc7.css does the rest.
+  function tintIndexForName(name) {
+    let h = 0;
+    for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) % 1000;
+    return h % 4;
+  }
+
+  function tintClassFor(colId) {
+    const token = colIdToBlock.get(colId);
+    const b = token && columnBlocks.get(token);
+    return b
+      ? "irc7-gc-" + tintIndexForName(b.groupName)
+      : standaloneTintClass(colId);
+  }
+
+  // Standalone columns get their own colors (a separate set from the
+  // group colors, picked by column id) instead of a neutral gray.
+  function standaloneTintClass(colId) {
+    return "irc7-gc-" + (4 + (Number(colId) % 3));
+  }
+
+  // ================= COLUMN FILTER (chips) =================
+  // Lets the user show one group / one column at a time -- ideal for
+  // filling a single indicator down all schools. null = show everything.
+  let activeFilter = null; // null | { kind: "block", token } | { kind: "col", id }
+
+  function colVisibleUnderFilter(colId) {
+    if (!activeFilter) return true;
+    if (activeFilter.kind === "col") return colId === activeFilter.id;
+    return colIdToBlock.get(colId) === activeFilter.token;
+  }
+
+  function applyFilter() {
+    if (activeFilter) {
+      const stillExists =
+        activeFilter.kind === "col"
+          ? columns.some((c) => c.id === activeFilter.id)
+          : columnBlocks.has(activeFilter.token);
+      if (!stillExists) activeFilter = null;
+    }
+
+    columns.forEach((c) => {
+      const d = colVisibleUnderFilter(c.id) ? "" : "none";
+      const colEl = colgroup.querySelector(`col[data-col-id="${c.id}"]`);
+      if (colEl) colEl.style.display = d;
+      const th =
+        colRow.querySelector(`th[data-col-id="${c.id}"]`) ||
+        groupRow.querySelector(`th[data-col-id="${c.id}"]`);
+      if (th) th.style.display = d;
+      tbody
+        .querySelectorAll(`td[data-col-id="${c.id}"]`)
+        .forEach((td) => (td.style.display = d));
+      const tot = totalsRow.querySelector(`td[data-col-id="${c.id}"]`);
+      if (tot) tot.style.display = d;
+    });
+
+    columnBlocks.forEach((b, token) => {
+      const th = groupRow.querySelector(`th[data-group-id="${token}"]`);
+      if (!th) return;
+      let n = 0;
+      b.columnIds.forEach((id) => {
+        if (colVisibleUnderFilter(id)) n++;
+      });
+      th.style.display = n ? "" : "none";
+      if (n) th.colSpan = n;
+    });
+  }
+
+  function setFilter(next) {
+    activeFilter = next;
+    recalcLayout();
+    tableScroll.scrollLeft = 0;
+  }
+
+  function renderFilterBar() {
+    if (!filterBar) return;
+    filterBar.innerHTML = "";
+    if (columns.length === 0) {
+      filterBar.style.display = "none";
+      return;
+    }
+    filterBar.style.display = "";
+
+    const label = document.createElement("span");
+    label.className = "irc7-filterbar-label";
+    label.textContent = "Show";
+    filterBar.appendChild(label);
+
+    function makeChip(text, tintClass, isActive, onClick) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "irc7-chip" + (isActive ? " is-active" : "");
+      if (tintClass) {
+        const dot = document.createElement("span");
+        dot.className = "irc7-chip-dot " + tintClass;
+        chip.appendChild(dot);
+      }
+      const name = document.createElement("span");
+      name.textContent = text;
+      chip.appendChild(name);
+
+      chip.addEventListener("click", onClick);
+      filterBar.appendChild(chip);
+    }
+
+    makeChip("All columns", null, activeFilter === null, () =>
+      setFilter(null),
+    );
+
+    const seen = new Set();
+    columns.forEach((c) => {
+      const token = colIdToBlock.get(c.id);
+      if (token) {
+        if (seen.has(token)) return;
+        seen.add(token);
+        const b = columnBlocks.get(token);
+        const isActive =
+          activeFilter &&
+          activeFilter.kind === "block" &&
+          activeFilter.token === token;
+        makeChip(
+          b.groupName,
+          "irc7-gc-" + tintIndexForName(b.groupName),
+          !!isActive,
+          () => setFilter(isActive ? null : { kind: "block", token }),
+        );
+      } else {
+        const isActive =
+          activeFilter &&
+          activeFilter.kind === "col" &&
+          activeFilter.id === c.id;
+        makeChip(c.name, standaloneTintClass(c.id), !!isActive, () =>
+          setFilter(isActive ? null : { kind: "col", id: c.id }),
+        );
+      }
+    });
+  }
+
+  // ================= ENTRY HELPERS =================
+  // Highlight the column being typed in, and let Enter move down to the
+  // next school in the same column (Shift+Enter moves up).
+  let activeColId = null;
+
+  function setActiveColumn(id) {
+    if (activeColId === id) return;
+    document
+      .querySelectorAll(".irc7-col-active")
+      .forEach((el) => el.classList.remove("irc7-col-active"));
+    activeColId = id;
+    if (id == null) return;
+    document
+      .querySelectorAll(`th[data-col-id="${id}"], td[data-col-id="${id}"]`)
+      .forEach((el) => el.classList.add("irc7-col-active"));
+  }
+
+  tbody.addEventListener("focusin", (e) => {
+    const td = e.target.closest("td.irc7-editable-cell");
+    setActiveColumn(td ? Number(td.dataset.colId) : null);
+  });
+
+  tbody.addEventListener("focusout", (e) => {
+    if (!e.relatedTarget || !tbody.contains(e.relatedTarget)) {
+      setActiveColumn(null);
+    }
+  });
+
+  tbody.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    const input = e.target;
+    if (
+      !input.classList ||
+      !input.classList.contains("irc7-cell-input") ||
+      input.type === "checkbox"
+    )
+      return;
+    e.preventDefault();
+    const td = input.closest("td");
+    const tr = td.closest("tr");
+    const sibling = e.shiftKey
+      ? tr.previousElementSibling
+      : tr.nextElementSibling;
+    if (!sibling) {
+      input.blur();
+      return;
+    }
+    const next = sibling.querySelector(
+      `td[data-col-id="${td.dataset.colId}"] input, td[data-col-id="${td.dataset.colId}"] textarea`,
+    );
+    if (next) {
+      next.focus();
+      try {
+        next.select();
+      } catch (_) {}
+    }
+  });
+
   // ================= LOADING FIXED ROWS + SAVED COLUMNS/VALUES =================
 
   function escapeHtml(str) {
@@ -408,6 +634,93 @@
     });
   }
 
+  // ---------- Reordering (saved with "Save Changes") ----------
+  // Up = further left in the table. A row or block only swaps with its
+  // neighbours in the same list, so a column stays inside its group.
+  function moveItem(item, step) {
+    const other =
+      step < 0 ? item.previousElementSibling : item.nextElementSibling;
+    if (!other) return;
+    item.parentElement.insertBefore(item, step < 0 ? other : other.nextSibling);
+    item.scrollIntoView({ block: "nearest" });
+  }
+
+  // Drag by the handle. Pointer events (rather than HTML5 drag-and-drop)
+  // keep the name inputs selectable and also work with touch. As with the
+  // arrows, an item only moves within its own list.
+  function buildDragHandle(getItem, label) {
+    const handle = document.createElement("span");
+    handle.className = "irc7-drag-handle";
+    handle.textContent = "\u2807";
+    handle.title = `Drag to move ${label}`;
+    handle.setAttribute("aria-hidden", "true");
+
+    handle.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const item = getItem();
+      const list = item.parentElement;
+      const scroller = item.closest(".irc7-modal-body");
+      let y = e.clientY;
+
+      function place() {
+        const others = Array.from(list.children).filter((el) => el !== item);
+        const next =
+          others.find((el) => {
+            const box = el.getBoundingClientRect();
+            return y < box.top + box.height / 2;
+          }) || null;
+        if (item.nextElementSibling !== next) list.insertBefore(item, next);
+      }
+
+      // Scroll the modal while the pointer is held near its top or bottom.
+      const autoScroll = setInterval(() => {
+        const box = scroller.getBoundingClientRect();
+        const step = y < box.top + 40 ? -10 : y > box.bottom - 40 ? 10 : 0;
+        if (step) {
+          scroller.scrollTop += step;
+          place();
+        }
+      }, 16);
+
+      function onMove(ev) {
+        y = ev.clientY;
+        place();
+      }
+      function onEnd() {
+        clearInterval(autoScroll);
+        item.classList.remove("irc7-dragging");
+        document.removeEventListener("pointermove", onMove);
+        document.removeEventListener("pointerup", onEnd);
+        document.removeEventListener("pointercancel", onEnd);
+      }
+
+      item.classList.add("irc7-dragging");
+      document.addEventListener("pointermove", onMove);
+      document.addEventListener("pointerup", onEnd);
+      document.addEventListener("pointercancel", onEnd);
+    });
+    return handle;
+  }
+
+  function buildMoveButtons(getItem, label) {
+    return [-1, 1].map((step) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className =
+        "irc7-move-btn " + (step < 0 ? "irc7-move-up" : "irc7-move-down");
+      btn.textContent = step < 0 ? "\u2191" : "\u2193";
+      btn.title =
+        step < 0 ? `Move ${label} up (left)` : `Move ${label} down (right)`;
+      btn.setAttribute("aria-label", btn.title);
+      btn.addEventListener("click", () => {
+        moveItem(getItem(), step);
+        btn.focus();
+      });
+      return btn;
+    });
+  }
+
   // ---------- Row/block builders ----------
   //
   // Both are used for existing (already-saved) and brand-new (unsaved)
@@ -432,15 +745,31 @@
     nameInput.placeholder = "Column name";
     if (col) nameInput.value = col.name;
 
-    const typeSelect = document.createElement("select");
+    const typeSelect = document.createElement("div");
     typeSelect.className = "irc7-column-type-select";
-    typeSelect.innerHTML = `
-      <option value="text">Text</option>
-      <option value="number">Number</option>
-      <option value="paragraph">Paragraph</option>
-      <option value="checkbox">Checkbox</option>
-    `;
-    typeSelect.value = col ? col.type : "text";
+    typeSelect.setAttribute("role", "group");
+    typeSelect.setAttribute("aria-label", "Column type");
+
+    const typeLabels = { text: "Text", number: "Number", paragraph: "Paragraph", checkbox: "Checkbox" };
+    const types = ["number", "checkbox"];
+    if (col && !types.includes(col.type)) types.unshift(col.type);
+
+    // The save handlers read .value, so keep it on the toggle itself
+    const setType = (type) => {
+      typeSelect.value = type;
+      for (const btn of typeSelect.children) {
+        btn.setAttribute("aria-pressed", String(btn.dataset.type === type));
+      }
+    };
+    for (const type of types) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.type = type;
+      btn.textContent = typeLabels[type];
+      btn.addEventListener("click", () => setType(type));
+      typeSelect.appendChild(btn);
+    }
+    setType(col ? col.type : "number");
 
     const removeBtn = document.createElement("button");
     removeBtn.type = "button";
@@ -449,7 +778,13 @@
     removeBtn.innerHTML = TRASH_SVG;
     removeBtn.addEventListener("click", () => handleRemoveColumnRow(row));
 
-    row.append(nameInput, typeSelect, removeBtn);
+    row.append(
+      buildDragHandle(() => row, "column"),
+      ...buildMoveButtons(() => row, "column"),
+      nameInput,
+      typeSelect,
+      removeBtn,
+    );
     return row;
   }
 
@@ -476,7 +811,12 @@
       handleRemoveGroupBlock(block),
     );
 
-    header.append(nameInput, removeGroupBtn);
+    header.append(
+      buildDragHandle(() => block, "group"),
+      ...buildMoveButtons(() => block, "group"),
+      nameInput,
+      removeGroupBtn,
+    );
 
     const columnsList = document.createElement("div");
     columnsList.className = "irc7-columns-list";
@@ -686,7 +1026,7 @@
       tbody.querySelectorAll(`td[data-col-id="${col.id}"]`).forEach((td) => {
         const tr = td.closest("tr");
         const rowId = Number(tr.dataset.rowId);
-        const oldInput = td.querySelector("input");
+        const oldInput = td.querySelector("input, textarea");
         const oldVal =
           !crossesCheckbox && oldInput ? getCellInputValue(oldInput) : "";
         const keepValue =
@@ -775,6 +1115,7 @@
       // this same list in chronological order, so DOM order here *is*
       // the order the user added things in.
       const newColumns = [];
+      const newRows = []; // modal rows, same order as newColumns
 
       Array.from(manageList.children).forEach((el) => {
         if (el.classList.contains("irc7-column-row")) {
@@ -782,7 +1123,10 @@
           if (el.dataset.colId) return;
           const name = el.querySelector(".irc7-column-name-input").value.trim();
           const type = el.querySelector(".irc7-column-type-select").value;
-          if (name) newColumns.push({ name, type, groupName: null });
+          if (name) {
+            newColumns.push({ name, type, groupName: null });
+            newRows.push(el);
+          }
           return;
         }
 
@@ -796,7 +1140,10 @@
               .querySelector(".irc7-column-name-input")
               .value.trim();
             const type = row.querySelector(".irc7-column-type-select").value;
-            if (name) newColumns.push({ name, type, groupName });
+            if (name) {
+              newColumns.push({ name, type, groupName });
+              newRows.push(row);
+            }
           });
         }
       });
@@ -809,6 +1156,10 @@
         });
         if (!res.ok) throw new Error("Save failed");
         const data = await res.json();
+        // Tag the new rows with their ids so they can be ordered below.
+        data.columns.forEach((c, i) => {
+          newRows[i].dataset.colId = c.id;
+        });
 
         if (data.allColumns) {
           // Adding to an existing group renumbers sort_order server-side,
@@ -820,6 +1171,23 @@
         }
       }
 
+      // 4. Apply the order shown in the modal, if it differs.
+      const orderedIds = Array.from(
+        manageList.querySelectorAll(".irc7-column-row[data-col-id]"),
+      ).map((row) => Number(row.dataset.colId));
+      if (orderedIds.join() !== columns.map((c) => c.id).join()) {
+        const res = await fetch("/irc/irc7/columns/order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: orderedIds }),
+        });
+        if (!res.ok) throw new Error("Reorder failed");
+        rerenderAllColumns((await res.json()).allColumns);
+      }
+
+      // Newly added columns would be hidden by an active filter -- reset it.
+      activeFilter = null;
+      recalcLayout();
       hideAddModal();
     } catch (err) {
       console.error("Failed to save IRC7 columns:", err);
@@ -923,7 +1291,8 @@
   // Header cell for a top-row group (spans the columns beneath it).
   function buildGroupHeaderCell(groupId, name, colSpan) {
     const th = document.createElement("th");
-    th.className = "irc7-group-header irc7-added-header";
+    th.className =
+      "irc7-group-header irc7-added-header irc7-gc-" + tintIndexForName(name);
     th.colSpan = colSpan;
     th.dataset.groupId = groupId;
     th.textContent = name;
@@ -933,7 +1302,8 @@
   // Header cell for an individual column (grouped or standalone).
   function buildColumnHeaderCell(colId, name) {
     const th = document.createElement("th");
-    th.className = "irc7-sub-header irc7-added-header irc7-fixed-col";
+    th.className =
+      "irc7-sub-header irc7-added-header irc7-fixed-col " + tintClassFor(colId);
     th.dataset.colId = colId;
     th.textContent = name;
     return th;
@@ -943,7 +1313,7 @@
     tbody.querySelectorAll("tr").forEach((tr) => {
       const rowId = Number(tr.dataset.rowId);
       const td = document.createElement("td");
-      td.className = "irc7-editable-cell";
+      td.className = "irc7-editable-cell " + tintClassFor(colId);
       td.dataset.colId = colId;
 
       const existingValue = cellValues[`${rowId}:${colId}`];
@@ -966,9 +1336,16 @@
   }
 
   function buildCellInput(type, rowId, colId, initialValue) {
-    const input = document.createElement("input");
-    input.type =
-      type === "number" ? "number" : type === "checkbox" ? "checkbox" : "text";
+    // Text / paragraph cells are auto-growing textareas so long content
+    // wraps; number and checkbox cells stay plain inputs.
+    const isMultiline = type === "text" || type === "paragraph";
+    const input = document.createElement(isMultiline ? "textarea" : "input");
+    if (isMultiline) {
+      input.rows = 1;
+      input.addEventListener("input", () => autosizeTextarea(input));
+    } else {
+      input.type = type === "number" ? "number" : "checkbox";
+    }
     input.className = "irc7-cell-input irc7-cell-input--" + type;
     if (type === "number") input.step = "any";
     if (type === "paragraph") input.placeholder = "Enter text...";
@@ -981,6 +1358,7 @@
     input.addEventListener("change", () => {
       saveCellValue(rowId, colId, getCellInputValue(input));
       updateColumnTotal(colId);
+      renderFilterBar();
     });
 
     return input;
@@ -1042,13 +1420,73 @@
 
   function buildTotalsCell(colId, type) {
     const td = document.createElement("td");
-    td.className = "irc7-totals-cell";
+    td.className = "irc7-totals-cell " + tintClassFor(colId);
     td.dataset.colId = colId;
     td.textContent = computeTotalText(colId, type);
     return td;
   }
 
+  // Header "tick all" box, only on checkbox columns.
+  function syncHeaderToggle(colId) {
+    const col = columns.find((c) => c.id === colId);
+    const th =
+      colRow.querySelector(`th[data-col-id="${colId}"]`) ||
+      groupRow.querySelector(`th[data-col-id="${colId}"]`);
+    if (!col || !th) return;
+    let box = th.querySelector(".irc7-check-all");
+    if (col.type !== "checkbox") {
+      if (box) box.remove();
+      return;
+    }
+    if (!box) {
+      box = document.createElement("input");
+      box.type = "checkbox";
+      box.className = "irc7-check-all";
+      box.title = "Tick or untick all rows";
+      box.style.cssText = "display:block;margin:4px auto 0;cursor:pointer";
+      box.addEventListener("change", () => toggleAll(col, box));
+      th.appendChild(box);
+    }
+    const total = tbody.querySelectorAll("tr").length;
+    const ticked = computeColumnCheckedCount(colId);
+    box.checked = total > 0 && ticked === total;
+    box.indeterminate = ticked > 0 && ticked < total;
+  }
+
+  async function toggleAll(col, box) {
+    const checked = box.checked;
+    const action = checked ? "Tick" : "Untick";
+    if (!confirm(`${action} all rows in "${col.name}"?`)) {
+      syncHeaderToggle(col.id);
+      return;
+    }
+    box.disabled = true;
+    try {
+      const res = await fetch(`/irc/irc7/column/${col.id}/check-all`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ year: YEAR, checked }),
+      });
+      if (!res.ok) throw new Error("Save failed");
+      tbody
+        .querySelectorAll(`td[data-col-id="${col.id}"] input[type="checkbox"]`)
+        .forEach((input) => {
+          input.checked = checked;
+        });
+      rowsData.forEach((row) => {
+        cellValues[`${row.id}:${col.id}`] = checked ? "1" : null;
+      });
+    } catch (err) {
+      console.error("Failed to update IRC7 column:", err);
+      alert("Could not save these changes. Please try again.");
+    } finally {
+      box.disabled = false;
+      updateColumnTotal(col.id);
+    }
+  }
+
   function updateColumnTotal(colId) {
+    syncHeaderToggle(colId);
     const col = columns.find((c) => c.id === colId);
     if (!col || (col.type !== "number" && col.type !== "checkbox")) return;
     const cell = totalsRow.querySelector(`td[data-col-id="${colId}"]`);
@@ -1194,7 +1632,18 @@
   // the page to 13x8.5in "long" bond paper in landscape, and scales
   // fonts/padding down to fit. document.title is swapped briefly since
   // most browsers suggest it as the default "Save as PDF" filename.
-  function saveToPdf() {
+  async function saveToPdf() {
+    // The PDF includes the charts, so let them catch up with any cell that
+    // was edited right before this click.
+    if (window.irc7Charts) {
+      pdfBtn.disabled = true;
+      try {
+        await window.irc7Charts.refresh();
+      } finally {
+        pdfBtn.disabled = false;
+      }
+    }
+
     const previousTitle = document.title;
     document.title = `IRC7 SGOD Dashboard Data ${new Date().getFullYear()}`;
 
@@ -1233,8 +1682,16 @@
   // aligned. The on-screen widths are restored afterward so nothing
   // about the live page changes.
   let preprintColumnState = null;
+  let printFilterBackup = null;
 
   function applyPrintColumnWidths() {
+    // Always print every column, regardless of the on-screen filter.
+    printFilterBackup = activeFilter;
+    if (activeFilter) {
+      activeFilter = null;
+      applyFilter();
+    }
+
     const cols = Array.from(colgroup.children);
     if (cols.length === 0) return;
 
@@ -1256,6 +1713,8 @@
       headerTable.style.width = "100%";
       headerColgroup.innerHTML = colgroup.innerHTML;
     }
+
+    autosizeAllTextareas();
   }
 
   function restorePrintColumnWidths() {
@@ -1278,7 +1737,14 @@
   // the browser's own Ctrl+P, so this covers both the button above and
   // a manual print.
   window.addEventListener("beforeprint", applyPrintColumnWidths);
-  window.addEventListener("afterprint", restorePrintColumnWidths);
+  window.addEventListener("afterprint", () => {
+    restorePrintColumnWidths();
+    if (printFilterBackup) {
+      activeFilter = printFilterBackup;
+      printFilterBackup = null;
+      recalcLayout();
+    }
+  });
 
   // ================= RESET: VALUES ONLY, OR ENTIRE TABLE =================
   //
@@ -1341,6 +1807,7 @@
       if (input.type === "checkbox") input.checked = false;
       else input.value = "";
     });
+    autosizeAllTextareas();
 
     // Every number column's sum drops to 0 now that its inputs are
     // empty -- recompute in place rather than assuming "0" everywhere,

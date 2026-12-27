@@ -3,7 +3,7 @@
   if (!tab) return;
 
   const DEDP_TOTAL = 26;
-  const NONDEDP_TOTAL = 41;
+  const NONDEDP_TOTAL = 43;
   const GRAND_TOTAL = DEDP_TOTAL + NONDEDP_TOTAL;
 
   // Standard CSC-style adjectival ratings paired with the 1-5 score

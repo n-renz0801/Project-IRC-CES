@@ -35,6 +35,7 @@
     { name: "Jesus S. Cabarrus ES", level: "elementary" },
     { name: "Juan Sumulong ES", level: "elementary" },
     { name: "Kaila ES", level: "elementary" },
+    { name: "Kaila Integrated School", level: "secondary" },
     { name: "Kaysakat ES", level: "elementary" },
     { name: "Kaysakat NHS", level: "secondary" },
     { name: "Knights of Columbus ES", level: "elementary" },
@@ -66,6 +67,7 @@
     { name: "San Joseph ES", level: "elementary" },
     { name: "San Juan NHS", level: "secondary" },
     { name: "San Luis ES", level: "elementary" },
+    { name: "San Luis NHS", level: "secondary" },
     { name: "San Roque NHS", level: "secondary" },
     { name: "San Ysiro ES", level: "elementary" },
     { name: "Sapinit ES", level: "elementary" },
@@ -288,9 +290,8 @@
       list.appendChild(frag);
 
       els.empties[status].hidden = visible.length !== 0;
-      // Count badge reflects total in this column regardless of filters,
-      // so users always know the true tally.
-      els.counts[status].textContent = String(buckets[status].length);
+      // Count badge matches what's listed (level, DEDP and search filters).
+      els.counts[status].textContent = String(visible.length);
     });
 
     updateStats(buckets.provided);
@@ -592,9 +593,73 @@
       });
   }
 
+  // Custom scrollbar for a school list, so hover can widen it smoothly.
+  // Wheel, touch and keyboard scrolling stay native on the list itself.
+  function addScrollbar(list) {
+    const wrap = document.createElement("div");
+    wrap.className = "irc2a-scroll";
+    const track = document.createElement("div");
+    track.className = "irc2a-sb";
+    track.setAttribute("aria-hidden", "true");
+    const thumb = document.createElement("div");
+    thumb.className = "irc2a-sb-thumb";
+    list.before(wrap);
+    track.appendChild(thumb);
+    wrap.append(list, track);
+
+    // Sizes and places the thumb to match the list's scroll position.
+    function update() {
+      const hidden = list.scrollHeight - list.clientHeight;
+      track.hidden = hidden <= 1;
+      if (track.hidden) return;
+      const size = Math.max(
+        40,
+        (track.clientHeight * list.clientHeight) / list.scrollHeight,
+      );
+      thumb.style.height = size + "px";
+      thumb.style.top =
+        (list.scrollTop / hidden) * (track.clientHeight - size) + "px";
+    }
+
+    let drag = null; // { y, top } while the thumb is held
+    track.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      if (e.target !== thumb) {
+        // Click on the empty strip: move one page towards the pointer.
+        const up = e.clientY < thumb.getBoundingClientRect().top;
+        list.scrollBy({ top: (up ? -1 : 1) * list.clientHeight });
+        return;
+      }
+      drag = { y: e.clientY, top: list.scrollTop };
+      track.setPointerCapture(e.pointerId);
+      track.classList.add("is-dragging");
+    });
+    track.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const ratio =
+        (list.scrollHeight - list.clientHeight) /
+        (track.clientHeight - thumb.offsetHeight);
+      list.scrollTop = drag.top + (e.clientY - drag.y) * ratio;
+    });
+    track.addEventListener("lostpointercapture", () => {
+      drag = null;
+      track.classList.remove("is-dragging");
+    });
+
+    list.addEventListener("scroll", update);
+    // Re-measure when schools are moved or filtered, or the box resizes.
+    new MutationObserver(update).observe(list, { childList: true });
+    new ResizeObserver(update).observe(list);
+    update();
+  }
+
   function init() {
     cacheEls();
     if (!els.root) return; // not on this page
+
+    addScrollbar(els.lists.unprovided);
+    addScrollbar(els.lists.provided);
 
     initState();
     render();
