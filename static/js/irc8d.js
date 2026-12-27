@@ -796,8 +796,13 @@
         printBtn.disabled = false;
       }
     });
-    // Ctrl+P / browser menu print gets the same layout from cached data.
-    window.addEventListener("beforeprint", refreshPrintRoot);
+    // Ctrl+P / browser menu print gets the same layout. It cannot wait for a
+    // request, so the details are loaded now and topped up from the page.
+    loadPrintExtras();
+    window.addEventListener("beforeprint", () => {
+      window.applyLiveSignatories(printCache);
+      refreshPrintRoot();
+    });
   }
 
   // ------------------------------------------------------------------

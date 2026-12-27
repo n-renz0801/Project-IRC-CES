@@ -391,6 +391,35 @@ nav ul li a.active::after {
   border-bottom-color: var(--navy);
 }
 
+/* Editable position, styled like .report-signatory-position. A one-row
+   textarea that grows, so a long position wraps instead of being cut off. */
+.report-signatory-position-input {
+  display: block;
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 400;
+  line-height: inherit;
+  text-transform: none;
+  color: var(--text-light);
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+}
+
+.report-signatory-position-input:hover {
+  border-bottom-color: var(--border);
+}
+
+.report-signatory-position-input:focus {
+  outline: none;
+  border-bottom-color: var(--navy);
+}
+
 /* "Date" control shown under each signatory's position -- a visible button
    (styled to match .report-signatory-position at rest) that triggers a
    real <input type="date">'s native pop-up calendar. The input itself is
@@ -663,7 +692,8 @@ textarea[readonly] {
     font-size: 9.5px !important;
   }
 
-  .report-signatory-position {
+  .report-signatory-position,
+  .report-signatory-position-input {
     font-size: 8px !important;
   }
 

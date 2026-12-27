@@ -322,10 +322,6 @@
     </table>`;
   }
 
-  // Fixed -- the superior is the Rater, i.e. the Assistant Schools Division
-  // Superintendent (same as the Rater on the other pages).
-  const RATER_POSITION = "Assistant Schools Division Superintendent";
-
   function buildPrintHtml() {
     const up = (v) => (v == null ? "" : String(v).toUpperCase());
 
@@ -376,7 +372,7 @@
 
           ${box("Name of Employee:", employee, printCache.dates.prepared_by)}
 
-          ${box("Name of Superior:", superior, printCache.dates.checked_by, RATER_POSITION)}
+          ${box("Name of Superior:", superior, printCache.dates.checked_by, printCache.header.positionOfRater)}
 
         </div>
 
@@ -424,9 +420,19 @@
       }
     });
 
-    // Ctrl+P / browser menu print gets the same layout from cached data.
-
-    window.addEventListener("beforeprint", refreshPrintRoot);
+    // Ctrl+P / browser menu print gets the same layout. It cannot wait for a
+    // request, so the details are loaded now and topped up from the page.
+    loadPrintExtras();
+    window.addEventListener("beforeprint", () => {
+      window.applyLiveSignatories(printCache);
+      ["prepared_by", "checked_by"].forEach((role) => {
+        const input = document.querySelector(
+          `.report-signatory-date[data-signatory-role="${role}"] input`,
+        );
+        if (input) printCache.dates[role] = input.value || null;
+      });
+      refreshPrintRoot();
+    });
   }
 
   // ================= Initial load =================

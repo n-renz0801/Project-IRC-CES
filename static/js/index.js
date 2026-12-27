@@ -210,18 +210,35 @@ document.addEventListener("DOMContentLoaded", function () {
       });
   }
 
-  // ---------- Report Signatory: per-page date pickers ----------
+  // ---------- Report Signatory: date pickers ----------
   // One of these renders under each signatory's position on every
-  // IRC1a-IRC9 page (Prepared by / Checked by, plus Approving Authority
-  // on irc8a only -- see the signatory_date() macro in base.html). Unlike
-  // the preparer name/position above, this date is scoped to BOTH the
-  // current tab (read off <body data-active-tab>, set by view_tab() in
-  // app.py) and which signatory block it's in, so irc1a's "Prepared by"
-  // date and irc1b's are saved/fetched independently even though the name
-  // above them is shared. No-op wherever the footer isn't rendered
-  // (Home, IRC8c), since querySelectorAll then just returns nothing.
+  // report page (Prepared by / Checked by, which are Ratee / Rater on
+  // OPCRF I-IV, plus Approving Authority on irc8a and irc8d -- see the
+  // signatory_date() macros in base.html and _macros.html).
+  //
+  // "prepared_by" and "checked_by" are ONE date shared by every page: the
+  // server ignores the <tab> part of the URL for those two roles (see
+  // _get_signatory_date in app.py). To keep pages that are already open in
+  // step with each other this script:
+  //   - tells the other tabs/windows of this browser right away
+  //     (BroadcastChannel, with a localStorage fallback);
+  //   - re-reads the shared dates every SIGNATORY_POLL_MS while the page
+  //     is visible, which also covers other computers using the app;
+  //   - re-reads them when the page becomes visible again or is restored
+  //     with the Back/Forward buttons.
+  // "approving_authority" stays per tab and is never broadcast or polled.
+  // No-op wherever the footer isn't rendered (Home).
   var signatoryDateEls = document.querySelectorAll(".report-signatory-date");
   var activeTabId = document.body.dataset.activeTab;
+
+  var SHARED_SIGNATORY_ROLES = ["prepared_by", "checked_by"];
+  var SIGNATORY_POLL_MS = 10000;
+  var SIGNATORY_CHANNEL_NAME = "sgod-signatory-dates";
+  var SIGNATORY_STORAGE_PREFIX = "sgod-signatory-";
+
+  function isSharedSignatoryRole(role) {
+    return SHARED_SIGNATORY_ROLES.indexOf(role) !== -1;
+  }
 
   function formatSignatoryDate(isoDate) {
     // Parsed as local Y/M/D rather than via `new Date(isoDate)` so the
@@ -237,6 +254,67 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   if (activeTabId && signatoryDateEls.length) {
+    var signatoryWidgets = []; // { role, input, apply, refresh }
+
+    var signatoryChannel = null;
+    try {
+      if (typeof BroadcastChannel === "function") {
+        signatoryChannel = new BroadcastChannel(SIGNATORY_CHANNEL_NAME);
+      }
+    } catch (err) {
+      signatoryChannel = null;
+    }
+
+    // Updates every date control on THIS page for a role (display only --
+    // nothing is saved from here, so a received change never echoes back).
+    function receiveSignatoryDate(role, isoDate) {
+      signatoryWidgets.forEach(function (w) {
+        if (w.role === role) w.apply(isoDate);
+      });
+    }
+
+    // Tells the other open pages that a shared date changed.
+    function announceSignatoryDate(role, isoDate) {
+      if (signatoryChannel) {
+        try {
+          signatoryChannel.postMessage({ role: role, date: isoDate });
+        } catch (err) {
+          /* the poll will catch up */
+        }
+        return;
+      }
+      try {
+        localStorage.setItem(
+          SIGNATORY_STORAGE_PREFIX + role,
+          JSON.stringify({ date: isoDate, t: Date.now() }),
+        );
+      } catch (err) {
+        /* the poll will catch up */
+      }
+    }
+
+    if (signatoryChannel) {
+      signatoryChannel.onmessage = function (event) {
+        var msg = event.data || {};
+        if (isSharedSignatoryRole(msg.role)) {
+          receiveSignatoryDate(msg.role, msg.date || null);
+        }
+      };
+    } else {
+      window.addEventListener("storage", function (event) {
+        if (!event.key || event.key.indexOf(SIGNATORY_STORAGE_PREFIX) !== 0) {
+          return;
+        }
+        var role = event.key.slice(SIGNATORY_STORAGE_PREFIX.length);
+        if (!isSharedSignatoryRole(role) || !event.newValue) return;
+        try {
+          receiveSignatoryDate(role, JSON.parse(event.newValue).date || null);
+        } catch (err) {
+          /* ignore malformed values */
+        }
+      });
+    }
+
     signatoryDateEls.forEach(function (wrap) {
       var role = wrap.dataset.signatoryRole;
       var btn = wrap.querySelector(".report-signatory-date-btn");
@@ -245,6 +323,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!role || !btn || !text || !input) return;
 
       var endpoint = "/api/signatory-date/" + activeTabId + "/" + role;
+      var saving = 0; // in-flight saves; a refresh must not overwrite them
 
       function applyDate(isoDate) {
         if (isoDate) {
@@ -258,17 +337,29 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       }
 
-      // Load whatever's already saved for this tab/role.
-      fetch(endpoint)
-        .then(function (res) {
-          return res.json();
-        })
-        .then(function (data) {
-          applyDate(data.date || null);
-        })
-        .catch(function () {
-          /* leave it at "Set date" on failure */
-        });
+      function refreshDate() {
+        return fetch(endpoint, { cache: "no-store" })
+          .then(function (res) {
+            return res.json();
+          })
+          .then(function (data) {
+            if (!saving) applyDate(data.date || null);
+          })
+          .catch(function () {
+            /* leave it as is on failure */
+          });
+      }
+
+      signatoryWidgets.push({
+        role: role,
+        input: input,
+        apply: applyDate,
+        refresh: refreshDate,
+      });
+
+      // Load whatever's already saved (the shared date for prepared_by /
+      // checked_by; this tab's own date for approving_authority).
+      refreshDate();
 
       // Clicking the visible button opens the real input's native
       // calendar pop-up. showPicker() (Chrome/Edge) is preferred since it
@@ -287,18 +378,52 @@ document.addEventListener("DOMContentLoaded", function () {
         input.click();
       });
 
-      // Saves as soon as a date is picked -- no separate Save step.
+      // Saves as soon as a date is picked -- no separate Save step. Once
+      // it's saved, the other open pages are told (shared roles only).
       input.addEventListener("change", function () {
         var isoDate = input.value || null;
         applyDate(isoDate);
+        saving += 1;
         fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ date: isoDate }),
-        }).catch(() => {
-          /* Best-effort, same convention as the preparer autosave above. */
-        });
+        })
+          .then(function (res) {
+            if (res.ok && isSharedSignatoryRole(role)) {
+              announceSignatoryDate(role, isoDate);
+            }
+          })
+          .catch(function () {
+            /* Best-effort, same convention as the preparer autosave above. */
+          })
+          .then(function () {
+            saving -= 1;
+          });
       });
+    });
+
+    // Keep the shared dates current: periodically while visible, and the
+    // moment the page is shown again. Skipped for a control whose calendar
+    // is open, so a refresh never yanks the value out from under the user.
+    function refreshSharedSignatoryDates() {
+      signatoryWidgets.forEach(function (w) {
+        if (isSharedSignatoryRole(w.role) && document.activeElement !== w.input) {
+          w.refresh();
+        }
+      });
+    }
+
+    setInterval(function () {
+      if (!document.hidden) refreshSharedSignatoryDates();
+    }, SIGNATORY_POLL_MS);
+
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) refreshSharedSignatoryDates();
+    });
+
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted) refreshSharedSignatoryDates();
     });
   }
 });

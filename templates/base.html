@@ -111,7 +111,7 @@
            `signatories` macro in _macros.html. Hidden on Home, which has no report to
            sign. "Prepared by" is populated client-side from /api/preparer
            (see index.js) so it always reflects whatever was last saved on
-           the Home page. "Checked by" is the shared Rater name, edited in place. -->
+           the Home page. "Checked by" is the shared Rater name and position, edited in place. -->
       {% if active_tab and active_tab.id not in ['irc8a', 'irc8b', 'irc8c',
       'irc8d'] %}
       <!-- Small reusable snippet for the calendar-date control shown under
@@ -155,10 +155,9 @@
               </div>
             </div>
           </div>
-          <!-- Checked by: name editable. It is the same record as the Rater
-               name on OPCRF I-IV (IRC8AReportHeader.name_of_rater), loaded
-               and saved by signatories.js via /api/irc8a/report-header
-               (data-sig="rater-name"). Position is fixed. -->
+          <!-- Checked by: name and position editable. They are the same
+               record as the Rater on OPCRF I-IV (IRC8AReportHeader), loaded
+               and saved by signatories.js via /api/irc8a/report-header. -->
           <div class="report-signatory-block">
             <p class="report-signatory-label">Checked by</p>
             <div class="report-signatory-person">
@@ -175,9 +174,15 @@
                   autocomplete="off"
                   aria-label="Checked by name"
                 />
-                <p class="report-signatory-position">
-                  Assistant Schools Division Superintendent
-                </p>
+                <textarea
+                  rows="1"
+                  class="report-signatory-position-input"
+                  data-sig="rater-position"
+                  placeholder="Position"
+                  autocomplete="off"
+                  aria-label="Checked by position"
+                  maxlength="255"
+                ></textarea>
                 {{ signatory_date('checked_by', 'Checked by') }}
               </div>
             </div>

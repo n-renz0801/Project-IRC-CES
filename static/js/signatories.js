@@ -1,19 +1,21 @@
 /* Linked signatory fields for OPCRF I-IV (irc8a-irc8d).
 
-   Every <input data-sig="..."> is one view of a single shared record:
+   Every field with data-sig="..." is one view of a single shared record:
      ratee-name      -> report header  nameOfEmployee    (capitals)
      ratee-position  -> report header  positionOfEmployee
      rater-name      -> report header  nameOfRater       (capitals)
+     rater-position  -> report header  positionOfRater
      authority-name  -> approving authority name         (capitals)
    These inputs exist both in the signatory block (the `signatories` macro in
    _macros.html) and, on OPCRF I, in "Form details". Editing one updates every
    other input for the same field on the page right away; because the values
    live on the server, every other OPCRF page shows the change when it loads,
    and pages already open in another browser tab update live through a
-   BroadcastChannel. Positions of the rater / approving authority are fixed
-   on the server. A blank field falls back to its default. */
+   BroadcastChannel. The rater is also "Checked by" on IRC1a-IRC7 (base.html).
+   The approving authority's position is fixed on the server. A blank field
+   falls back to its default. */
 (function () {
-  const inputs = Array.from(document.querySelectorAll("input[data-sig]"));
+  const inputs = Array.from(document.querySelectorAll("[data-sig]"));
   if (!inputs.length) return;
 
   const HEADER = "/api/irc8a/report-header";
@@ -22,6 +24,7 @@
     "ratee-name": { url: HEADER, key: "nameOfEmployee", upper: true },
     "ratee-position": { url: HEADER, key: "positionOfEmployee" },
     "rater-name": { url: HEADER, key: "nameOfRater", upper: true },
+    "rater-position": { url: HEADER, key: "positionOfRater" },
     "authority-name": { url: AUTHORITY, key: "name", upper: true },
   };
 
@@ -69,6 +72,23 @@
     );
   }
 
+  // Copies what the fields on this page show right now, saved or still being
+  // typed, into a page's print data. Ctrl+P cannot wait for a request, so
+  // irc8a-irc8d.js call this from "beforeprint". Blank fields are skipped: the
+  // server replaces those with defaults.
+  window.applyLiveSignatories = (cache) => {
+    inputs.forEach((inp) => {
+      const cfg = FIELDS[inp.dataset.sig];
+      const value = inp.value.replace(/\s+/g, " ").trim();
+      if (!cfg || !value) return;
+      const part = cfg.url === AUTHORITY ? "authority" : "header";
+      cache[part] = {
+        ...cache[part],
+        [cfg.key]: fmt(inp.dataset.sig, value),
+      };
+    });
+  };
+
   // Initial load: one GET per endpoint, then fill every field it provides.
   const names = Object.keys(FIELDS).filter((n) =>
     inputs.some((i) => i.dataset.sig === n),
@@ -113,7 +133,7 @@
     });
 
     inp.addEventListener("change", async () => {
-      const value = inp.value.trim();
+      const value = inp.value.replace(/\s+/g, " ").trim();
       if (fmt(name, value) === (inp.dataset.saved || "")) return;
       try {
         const d = await call("POST", cfg.url, { [cfg.key]: value });
@@ -127,7 +147,9 @@
     });
 
     inp.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") inp.blur();
+      if (e.key !== "Enter") return;
+      e.preventDefault(); // positions are textareas; keep them on one line
+      inp.blur();
     });
   });
 

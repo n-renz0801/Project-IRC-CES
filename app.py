@@ -324,27 +324,27 @@ def _get_preparer():
 
 
 # Signatories shared by OPCRF I-IV (irc8a-irc8d). The ratee, rater and approving
-# authority names (and the ratee's position) are editable but fall back to these
-# defaults whenever they are blank. The rater's and authority's positions are
-# fixed.
+# authority names (and the ratee's and rater's positions) are editable but fall
+# back to these defaults whenever they are blank. The authority's position is
+# fixed. The rater is also "Checked by" on IRC1a-IRC7.
 RATEE_NAME = "DR. JONATHAN P. DOMINGO"
 RATEE_POSITION = "SGOD Chief"
 DEFAULT_RATER_NAME = "DR. RODRIGO M. RODRIGUEZ JR., CESO VI"
-RATER_POSITION = "Assistant Schools Division Superintendent"
+DEFAULT_RATER_POSITION = "Assistant Schools Division Superintendent"
 DEFAULT_AUTHORITY_NAME = "LERMA L. FLANDEZ, CESO VI"
 AUTHORITY_POSITION = "Schools Division Superintendent"
 
 
 def _apply_header_defaults(header):
-    """Fills blank ratee / rater names and the ratee position with their
-    defaults and forces the rater's fixed position. Returns True when anything
-    changed."""
+    """Fills blank ratee / rater names and positions with their defaults.
+    Returns True when anything changed."""
     changed = False
-    wanted = {"position_of_rater": RATER_POSITION}
+    wanted = {}
     for column, default in (
         ("name_of_employee", RATEE_NAME),
         ("position_of_employee", RATEE_POSITION),
         ("name_of_rater", DEFAULT_RATER_NAME),
+        ("position_of_rater", DEFAULT_RATER_POSITION),
     ):
         if not (getattr(header, column) or "").strip():
             wanted[column] = default
@@ -405,16 +405,34 @@ def _ensure_seeded_kras(year):
 
 SIGNATORY_ROLES = {"prepared_by", "checked_by", "approving_authority"}
 
+# These two roles hold ONE date shared by every report page (the tab in the
+# URL is ignored for them). approving_authority (irc8a and irc8d) stays
+# per tab.
+SHARED_SIGNATORY_ROLES = {"prepared_by", "checked_by"}
+SHARED_SIGNATORY_TAB = "_all"
+
 
 def _get_signatory_date(tab_id, role):
-    """Single row per (tab_id, role) holding the calendar-picked date shown
-    under that signatory's position in the report-signatory footer (see
-    ReportSignatoryDate in models.py). Created lazily with a blank date on
-    first access, same convention as _get_preparer() /
-    _get_irc8a_approving_authority() above."""
+    """Row holding the calendar-picked date shown under a signatory's
+    position in the report-signatory footer (see ReportSignatoryDate in
+    models.py). prepared_by / checked_by resolve to a single shared row no
+    matter which tab asks; approving_authority is one row per tab. Created
+    lazily on first access, same convention as _get_preparer() /
+    _get_irc8a_approving_authority() above. A newly created shared row is
+    seeded with the most recent date previously saved for that role on any
+    tab, so dates set before the pages were linked aren't lost."""
+    seed = None
+    if role in SHARED_SIGNATORY_ROLES:
+        tab_id = SHARED_SIGNATORY_TAB
     row = ReportSignatoryDate.query.filter_by(tab_id=tab_id, role=role).first()
     if row is None:
-        row = ReportSignatoryDate(tab_id=tab_id, role=role, date=None)
+        if role in SHARED_SIGNATORY_ROLES:
+            seed = (
+                db.session.query(db.func.max(ReportSignatoryDate.date))
+                .filter(ReportSignatoryDate.role == role)
+                .scalar()
+            )
+        row = ReportSignatoryDate(tab_id=tab_id, role=role, date=seed)
         db.session.add(row)
         db.session.commit()
     return row
@@ -637,9 +655,8 @@ def save_irc8a_report_header():
     header = _get_irc8a_report_header()
 
     text_fields = {
-        # The rater's position is fixed (see _apply_header_defaults()), so it
-        # is not accepted here.
         "nameOfRater": "name_of_rater",
+        "positionOfRater": "position_of_rater",
         "nameOfEmployee": "name_of_employee",
         "positionOfEmployee": "position_of_employee",
         "bureau": "bureau",
@@ -665,7 +682,7 @@ def save_irc8a_report_header():
         else:
             header.date_of_review = None
 
-    _apply_header_defaults(header)  # blank names / ratee position -> defaults
+    _apply_header_defaults(header)  # blank names / positions -> defaults
     db.session.commit()
     return jsonify(header.to_dict()), 200
 
@@ -685,9 +702,9 @@ def get_signatory_date(tab_id, role):
 @app.route("/api/signatory-date/<tab_id>/<role>", methods=["POST"])
 def save_signatory_date(tab_id, role):
     """Saves the date picked from the pop-up calendar under a signatory's
-    position. Scoped to this exact (tab, role) pair -- see
-    ReportSignatoryDate in models.py for why irc1a's 'Prepared by' date is
-    independent of irc1b's, IRC8a's 'Checked by' date, etc. Expects
+    position. For prepared_by / checked_by the date is shared by every
+    page (the <tab_id> in the URL is only validated, then ignored -- see
+    _get_signatory_date); approving_authority is scoped to its tab. Expects
     {"date": "YYYY-MM-DD"}, or {"date": null}/"" to clear it."""
     if tab_id not in TAB_LOOKUP or role not in SIGNATORY_ROLES:
         return jsonify({"error": "Invalid tab or role"}), 400
@@ -2191,23 +2208,6 @@ def add_irc7_columns():
     }), 200
 
 
-@app.route("/irc/irc7/column/<int:column_id>", methods=["PUT"])
-def edit_irc7_column(column_id):
-    """Expected JSON body: { "name": "...", "type": "text" }"""
-    data = request.get_json(silent=True) or {}
-    column = IRC7Column.query.get(column_id)
-    if column is None:
-        return jsonify({"error": "Column not found"}), 404
-
-    name = (data.get("name") or "").strip()
-    if not name:
-        return jsonify({"error": "Name cannot be empty"}), 400
-    col_type = data.get("type") or column.type
-    if col_type not in (IRC7_COLUMN_TYPE_TEXT, IRC7_COLUMN_TYPE_NUMBER, IRC7_COLUMN_TYPE_PARAGRAPH, IRC7_COLUMN_TYPE_CHECKBOX):
-        return jsonify({"error": f"Invalid column type: {col_type!r}"}), 400
-
-    # Checkbox values ("1"/NULL) aren't meaningful as text/number/paragraph
-    # content and vice versa, so switching to or from a checkbox column
 @app.route("/irc/irc7/columns/order", methods=["POST"])
 def reorder_irc7_columns():
     """Saves the left-to-right column order chosen in the Edit Columns
@@ -2230,6 +2230,23 @@ def reorder_irc7_columns():
     return jsonify({"allColumns": [c.to_dict() for c in ordered]}), 200
 
 
+@app.route("/irc/irc7/column/<int:column_id>", methods=["PUT"])
+def edit_irc7_column(column_id):
+    """Expected JSON body: { "name": "...", "type": "text" }"""
+    data = request.get_json(silent=True) or {}
+    column = IRC7Column.query.get(column_id)
+    if column is None:
+        return jsonify({"error": "Column not found"}), 404
+
+    name = (data.get("name") or "").strip()
+    if not name:
+        return jsonify({"error": "Name cannot be empty"}), 400
+    col_type = data.get("type") or column.type
+    if col_type not in (IRC7_COLUMN_TYPE_TEXT, IRC7_COLUMN_TYPE_NUMBER, IRC7_COLUMN_TYPE_PARAGRAPH, IRC7_COLUMN_TYPE_CHECKBOX):
+        return jsonify({"error": f"Invalid column type: {col_type!r}"}), 400
+
+    # Checkbox values ("1"/NULL) aren't meaningful as text/number/paragraph
+    # content and vice versa, so switching to or from a checkbox column
     # clears that column's stored values (every year) instead of leaving
     # values that would be misread under the new type.
     if col_type != column.type and IRC7_COLUMN_TYPE_CHECKBOX in (col_type, column.type):
@@ -2328,23 +2345,6 @@ def save_irc7_cell():
     return jsonify({"rowId": row_id, "columnId": column_id, "year": year, "value": value}), 200
 
 
-@app.route("/irc/irc7/reset", methods=["DELETE"])
-def reset_irc7_data():
-    """Two reset scopes for the "Reset" button/modal, chosen via
-    ?scope=values|all (defaults to "values"):
-
-      - scope=values (default): wipes every IRC7CellValue for a given
-        year (defaults to current year) -- the "Clear entered values
-        only" option. Same as before: IRC7Row (fixed schools) and
-        IRC7Column (columns/groups, with their names and types) are left
-        completely untouched, so the table's shape survives.
-
-      - scope=all: the "Reset entire table" option. Deletes every
-        IRC7Column outright, which cascades to delete all of its cell
-        values too (see the FK relationship in models.py) -- across
-        every year, not just the one passed in, since a deleted column
-
-
 @app.route("/irc/irc7/column/<int:column_id>/check-all", methods=["POST"])
 def check_all_irc7_column(column_id):
     data = request.get_json(silent=True) or {}
@@ -2363,6 +2363,23 @@ def check_all_irc7_column(column_id):
         cell.value = value
     db.session.commit()
     return jsonify({"columnId": column_id, "year": year, "value": value}), 200
+
+
+@app.route("/irc/irc7/reset", methods=["DELETE"])
+def reset_irc7_data():
+    """Two reset scopes for the "Reset" button/modal, chosen via
+    ?scope=values|all (defaults to "values"):
+
+      - scope=values (default): wipes every IRC7CellValue for a given
+        year (defaults to current year) -- the "Clear entered values
+        only" option. Same as before: IRC7Row (fixed schools) and
+        IRC7Column (columns/groups, with their names and types) are left
+        completely untouched, so the table's shape survives.
+
+      - scope=all: the "Reset entire table" option. Deletes every
+        IRC7Column outright, which cascades to delete all of its cell
+        values too (see the FK relationship in models.py) -- across
+        every year, not just the one passed in, since a deleted column
         no longer exists for any year. IRC7Row (fixed schools) is still
         never touched; only user-added columns/groups and their data.
     """

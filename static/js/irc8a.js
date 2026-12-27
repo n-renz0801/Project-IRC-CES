@@ -1581,9 +1581,6 @@
     </div>`;
   }
 
-  // Fixed -- the rater is always the Assistant Schools Division Superintendent.
-  const RATER_POSITION = "Assistant Schools Division Superintendent";
-
   function buildPrintHtml() {
     const h = printCache.header || {};
     const a = printCache.authority || {};
@@ -1602,7 +1599,7 @@
       </div>
       <table class="p-info">
         ${info("Name of Employee:", up(h.nameOfEmployee), "Name of Rater:", up(h.nameOfRater))}
-        ${info("Position/Designation:", h.positionOfEmployee, "Position:", RATER_POSITION)}
+        ${info("Position/Designation:", h.positionOfEmployee, "Position:", h.positionOfRater)}
         ${info("Review Period:", h.ratingPeriod, "Approving Authority:", up(a.name))}
         ${info("Strand/Bureau/Center/Service/Region/Division:", h.bureau, "Date of Review:", pFmtDate(h.dateOfReview))}
         <tr><th>Strand/Bureau/Center/Service/Region/Division Statement of Purpose:</th><td colspan="3">${pText(h.statementOfPurpose)}</td></tr>
@@ -1676,10 +1673,17 @@
         printBtn.disabled = false;
       }
     });
-    // Ctrl+P / browser menu print gets the same layout from cached data
+    // Ctrl+P / browser menu print gets the same layout. It cannot wait for a
+    // request, so the details are loaded now and topped up from the page
     // (the image is already cached from the preload above).
+    loadPrintExtras();
     window.addEventListener("beforeprint", () => {
-      if (!builtForButton) refreshPrintRoot();
+      if (builtForButton) return;
+      window.applyLiveSignatories(printCache);
+      headerInputs.forEach((inp) => {
+        printCache.header[inp.dataset.header] = inp.value.trim();
+      });
+      refreshPrintRoot();
     });
   }
 

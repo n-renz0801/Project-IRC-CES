@@ -6,14 +6,15 @@ shown under a signatory's position (see /api/signatory-date/<tab_id
     framed): the signature block used by OPCRF I-IV (irc8a-irc8d). `roles` is a
     list drawn from 'ratee' name and position editable (default DR. JONATHAN P.
     DOMINGO, SGOD Chief) 'rater' name editable (default DR. RODRIGO M. RODRIGUEZ
-    JR., CESO VI), position fixed: Assistant Schools Division Superintendent
+    JR., CESO VI), position editable (default Assistant Schools Division
+    Superintendent); also shown as "Checked by" on IRC1a-IRC7
     'authority' name editable (default LERMA L. FLANDEZ, CESO VI), position
     fixed: Schools Division Superintendent Editable fields are loaded / saved by
     static/js/signatories.js. They are the same records as OPCRF I's "Form
     details" fields and are shared by every page, so a change made in any of
-    those places shows up in all the others. Dates keep their existing per-tab
-    roles: ratee = prepared_by, rater = checked_by, authority =
-    approving_authority. `labels` overrides the heading per role; `framed=false`
+    those places shows up in all the others. Dates use these roles:
+    ratee = prepared_by and rater = checked_by (one date each, shared by every
+    page), authority = approving_authority (per tab). `labels` overrides the heading per role; `framed=false`
     omits the outer "Report signatories" frame (irc8c renders it inside its own
     card). #} {% macro signatory_date(role, label) %}
     <div class="report-signatory-date" data-signatory-role="{{ role }}">
@@ -34,8 +35,8 @@ shown under a signatory's position (see /api/signatory-date/<tab_id
     {% endmacro %} {% macro signatories(roles, labels={}, framed=True) %} {% set
     defs = { 'ratee': {'label': 'Ratee', 'date_role': 'prepared_by', 'editable':
     True, 'position_editable': True, 'position': 'SGOD Chief'}, 'rater':
-    {'label': 'Rater', 'date_role': 'checked_by', 'editable': True, 'position':
-    'Assistant Schools Division Superintendent'}, 'authority': {'label':
+    {'label': 'Rater', 'date_role': 'checked_by', 'editable': True,
+    'position_editable': True, 'position': 'Assistant Schools Division Superintendent'}, 'authority': {'label':
     'Approving Authority', 'date_role': 'approving_authority', 'editable': True,
     'position': 'Schools Division Superintendent'} } %} {% if framed %}
     <div class="report-signatory">
@@ -65,14 +66,15 @@ shown under a signatory's position (see /api/signatory-date/<tab_id
                 aria-label="{{ lbl }} name"
               />
               {% if d.position_editable %}
-              <input
-                type="text"
+              <textarea
+                rows="1"
                 class="report-signatory-name-input report-signatory-position-input"
                 data-sig="{{ r }}-position"
                 placeholder="Position"
                 autocomplete="off"
                 aria-label="{{ lbl }} position"
-              />
+                maxlength="255"
+              ></textarea>
               {% else %}
               <p class="report-signatory-position">{{ d.position }}</p>
               {% endif %} {{ signatory_date(d.date_role, lbl) }}
@@ -84,12 +86,6 @@ shown under a signatory's position (see /api/signatory-date/<tab_id
       {% if framed %}
     </div>
     {% endif %}
-    <style>
-      .report-signatory-position-input {
-        margin-top: 2px;
-        font-size: 0.9em;
-      }
-    </style>
     <script src="{{ url_for('static', filename='js/signatories.js') }}"></script>
     {% endmacro %}</role
   ></tab_id
