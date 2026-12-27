@@ -138,7 +138,6 @@
 
 .irc8d-pdf-btn:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 /* Reset button — sized down to match IRC1a/IRC8b's smaller header
@@ -174,7 +173,6 @@
 
 .irc8d-reset-btn:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .irc8d-subtitle {
@@ -601,7 +599,6 @@
 
 .irc8d-icon-btn:disabled {
   opacity: 0.5;
-  cursor: not-allowed;
 }
 
 /* Edit button -- the row's one button, in the narrow leading column.
@@ -843,7 +840,6 @@
 .irc8d-btn-primary:disabled,
 .irc8d-btn-secondary:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 /* Responsive */

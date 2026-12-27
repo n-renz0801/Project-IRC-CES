@@ -556,64 +556,75 @@ nav ul li a.active::after {
 }
 
 /* ---------------------------------------------------------------------
-   Global cursor & selection behavior
-   - Default cursor is always the plain arrow, everywhere.
-   - Only genuinely clickable elements get the pointer (hand) cursor.
-   - Editable fields (inputs/textareas) keep the text-caret cursor and
-     remain selectable, since you need that to actually type/edit/copy.
-   - Everything else is non-selectable so plain text doesn't highlight
-     on click-drag or accidental double-click.
+   Global cursor & selection behavior (the one place that decides both)
+   - Plain arrow everywhere by default. It is set on <html> and inherited,
+     NOT on "*": a rule on "*" also hits the icon/text inside a button and
+     turns the hand back into an arrow halfway across it.
+   - Hand: anything that can be clicked.
+   - Text caret: fields that can be typed in.
+   - Disabled / read-only controls: plain arrow, they do nothing.
+   - Text can't be highlighted, except inside fields that can be typed in.
+   Page stylesheets only need a cursor rule for a clickable element that
+   isn't covered by the list below (e.g. a clickable <div>).
 --------------------------------------------------------------------- */
+html {
+  cursor: default;
+}
 
 * {
-  cursor: default;
   -webkit-user-select: none;
-  -moz-user-select: none;
-  -ms-user-select: none;
   user-select: none;
 }
 
-/* Clickable elements: pointer cursor */
-a,
+/* Clickable: hand */
+a[href],
 button,
-[type="button"],
-[type="submit"],
-[type="reset"],
+select,
+summary,
 [role="button"],
-label[for],
-.irc1a-upload-btn,
-.irc1a-modal-btn,
-.irc1a-modal-close,
-.irc1a-upload-area,
-.irc1b-upload-btn,
-.irc1b-modal-btn,
-.irc1b-modal-close,
-.irc1b-upload-area,
-.home-upload-dropzone,
-.home-upload-irc2a-item label,
-.tab-link,
-.content__badge,
-select {
+input:is(
+    [type="button"],
+    [type="submit"],
+    [type="reset"],
+    [type="checkbox"],
+    [type="radio"],
+    [type="file"]
+  ),
+label:has(input:is([type="checkbox"], [type="radio"])) {
   cursor: pointer;
 }
 
-/* Editable fields: text-caret cursor, and allow normal text selection
-   inside them so typing, selecting, cut/copy/paste all still work. */
-input,
+/* Labels of typed fields are plain text, not buttons */
+label {
+  cursor: inherit;
+}
+
+/* Typed in: text caret, and its text can be selected to edit or copy */
+input:not(
+    [type="button"],
+    [type="submit"],
+    [type="reset"],
+    [type="checkbox"],
+    [type="radio"],
+    [type="file"]
+  ),
 textarea {
   cursor: text;
   -webkit-user-select: text;
-  -moz-user-select: text;
-  -ms-user-select: text;
   user-select: text;
 }
 
-/* Disabled/readonly fields shouldn't look editable */
-input:disabled,
-textarea:disabled,
+/* Does nothing right now: arrow. !important so it also wins over the
+   page stylesheets' own ".some-btn { cursor: pointer }" rules. */
+:is(button, input, select, textarea):disabled,
+:is(input, textarea)[readonly],
+label:has(input:is([type="checkbox"], [type="radio"]):disabled) {
+  cursor: default !important;
+}
 input[readonly],
 textarea[readonly] {
-  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

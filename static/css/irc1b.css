@@ -119,7 +119,6 @@
 
 .irc1b-pdf-btn:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 /* Reset-all-data button */
@@ -154,7 +153,6 @@
 
 .irc1b-reset-btn:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 /* ------------------------------------------------------------------

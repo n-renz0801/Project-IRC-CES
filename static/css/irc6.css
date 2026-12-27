@@ -132,7 +132,6 @@
 
 .irc6-pdf-btn:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .irc6-reset-btn {
@@ -166,7 +165,6 @@
 
 .irc6-reset-btn:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 /* ------------------------------------------------------------------
@@ -500,7 +498,6 @@
 
 .irc6-icon-btn:disabled {
   opacity: 0.35;
-  cursor: not-allowed;
 }
 
 .irc6-icon-btn:disabled:hover {
@@ -635,7 +632,6 @@
 .irc6-field input:disabled {
   background: #f3f4f6;
   color: #9ca3af;
-  cursor: not-allowed;
 }
 
 /* Grouped fields: Data Collection, Data Analysis, and Reporting each

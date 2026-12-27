@@ -135,7 +135,6 @@
 
 .irc5-pdf-btn:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .irc5-reset-btn {

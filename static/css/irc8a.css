@@ -285,7 +285,6 @@ textarea.irc8a-input {
 
 .irc8a-pdf-btn:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .irc8a-reset-btn {
@@ -1508,7 +1507,6 @@ textarea.irc8a-input {
 }
 .irc8a-btn:disabled {
   opacity: 0.5;
-  cursor: not-allowed;
 }
 .irc8a-reset-option:has(input:checked) {
   border-color: var(--e1-accent);
@@ -1674,7 +1672,6 @@ textarea.irc8a-input {
   color: #d93025;
   font-weight: 700;
   margin-left: 3px;
-  cursor: help;
 }
 
 /* Level with no descriptor: shown but not rateable */

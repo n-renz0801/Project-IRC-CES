@@ -119,7 +119,6 @@
 
 .irc8b-pdf-btn:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 /* Reset button — sized down to match IRC1a/IRC7's smaller header
@@ -155,7 +154,6 @@
 
 .irc8b-reset-btn:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 /* ------------------------------------------------------------------
@@ -681,7 +679,6 @@
 }
 .irc8b-pager-btn:disabled {
   opacity: 0.4;
-  cursor: not-allowed;
 }
 
 /* ---------- DepEd Competencies Scale (rating scale table) ---------- */
