@@ -1053,11 +1053,11 @@ IRC8A_SEED_KRAS = [
                     1: "Collected information from Section Heads of proposed Programs, Projects, and Activities (PPAs) concerning the delivery of basic education program support services.",
                 },
                 "efficiency": {
-                    5: "96-100% (64-67) of the schools and learning centers",
-                    4: "91-95% (60-63) of the schools and learning centers",
-                    3: "86-90% (57-59) of the schools and learning centers",
-                    2: "81-85% (54-56) of the schools and learning centers",
-                    1: "80% and below (53 & below) of the schools and learning centers",
+                    5: "96-100% (66-69) of the schools and learning centers",
+                    4: "91-95% (63-65) of the schools and learning centers",
+                    3: "86-90% (59-62) of the schools and learning centers",
+                    2: "81-85% (56-58) of the schools and learning centers",
+                    1: "80% and below (55 & below) of the schools and learning centers",
                 },
             },
         },
@@ -1102,11 +1102,11 @@ IRC8A_SEED_KRAS = [
                     1: "Organized/Reconstituted the SIP/AIP Evaluation Team",
                 },
                 "efficiency": {
-                    5: "96-100% (64-67) of the schools and learning centers",
-                    4: "91-95% (60-63) of the schools and learning centers",
-                    3: "86-90% (57-59) of the schools and learning centers",
-                    2: "81-85% (54-56) of the schools and learning centers",
-                    1: "80% and below (53 & below) of the schools and learning centers",
+                    5: "96-100% (66-69) of the schools and learning centers",
+                    4: "91-95% (63-65) of the schools and learning centers",
+                    3: "86-90% (59-62) of the schools and learning centers",
+                    2: "81-85% (56-58) of the schools and learning centers",
+                    1: "80% and below (55 & below) of the schools and learning centers",
                 },
             },
         },
@@ -1122,11 +1122,11 @@ IRC8A_SEED_KRAS = [
                     1: "Released a memorandum through the Planning & Research Section regarding the submission of reports.",
                 },
                 "efficiency": {
-                    5: "96-100% (64-67) of the schools and learning centers",
-                    4: "91-95% (60-63) of the schools and learning centers",
-                    3: "86-90% (57-59) of the schools and learning centers",
-                    2: "81-85% (54-56) of the schools and learning centers",
-                    1: "80% and below (53 & below) of the schools and learning centers",
+                    5: "96-100% (66-69) of the schools and learning centers",
+                    4: "91-95% (63-65) of the schools and learning centers",
+                    3: "86-90% (59-62) of the schools and learning centers",
+                    2: "81-85% (56-58) of the schools and learning centers",
+                    1: "80% and below (55 & below) of the schools and learning centers",
                 },
                 "timeliness": {
                     5: "Submitted reports 2 days before the deadline.",
@@ -1149,11 +1149,11 @@ IRC8A_SEED_KRAS = [
                     1: "Released a memorandum or notice outlining the schedule of TA through the Planning and Research Section.",
                 },
                 "efficiency": {
-                    5: "96-100% (64-67) of the schools and learning centers",
-                    4: "91-95% (60-63) of the schools and learning centers",
-                    3: "86-90% (57-59) of the schools and learning centers",
-                    2: "81-85% (54-56) of the schools and learning centers",
-                    1: "80% and below (53 & below) of the schools and learning centers",
+                    5: "96-100% (66-69) of the schools and learning centers",
+                    4: "91-95% (63-65) of the schools and learning centers",
+                    3: "86-90% (59-62) of the schools and learning centers",
+                    2: "81-85% (56-58) of the schools and learning centers",
+                    1: "80% and below (55 & below) of the schools and learning centers",
                 },
             },
         },
@@ -1191,11 +1191,11 @@ IRC8A_SEED_KRAS = [
                     1: "Conducted needs assessment to ASP/BE coordinators.",
                 },
                 "efficiency": {
-                    5: "96-100% (64-67) of the schools and learning centers",
-                    4: "91-95% (60-63) of the schools and learning centers",
-                    3: "86-90% (57-59) of the schools and learning centers",
-                    2: "81-85% (54-56) of the schools and learning centers",
-                    1: "80% and below (53 & below) of the schools and learning centers",
+                    5: "96-100% (66-69) of the schools and learning centers",
+                    4: "91-95% (63-65) of the schools and learning centers",
+                    3: "86-90% (59-62) of the schools and learning centers",
+                    2: "81-85% (56-58) of the schools and learning centers",
+                    1: "80% and below (55 & below) of the schools and learning centers",
                 },
             },
         },
@@ -1238,11 +1238,11 @@ IRC8A_SEED_KRAS = [
                     1: "Identified needs of schools and learning center.",
                 },
                 "efficiency": {
-                    5: "96-100% (64-67) of the schools and learning centers benefitted",
-                    4: "91-95% (60-63) of the schools and learning centers benefitted",
-                    3: "86-90% (57-59) of the schools and learning centers benefitted",
-                    2: "81-85% (54-56) of the schools and learning centers benefitted",
-                    1: "80% and below (53 & below) of the schools and learning centers benefitted",
+                    5: "96-100% (66-69) of the schools and learning centers benefitted",
+                    4: "91-95% (63-65) of the schools and learning centers benefitted",
+                    3: "86-90% (59-62) of the schools and learning centers benefitted",
+                    2: "81-85% (56-58) of the schools and learning centers benefitted",
+                    1: "80% and below (55 & below) of the schools and learning centers benefitted",
                 },
             },
         },
@@ -1300,11 +1300,11 @@ IRC8A_SEED_KRAS = [
                     1: "Gathered, consolidated, and analyzed reports.",
                 },
                 "efficiency": {
-                    5: "96-100% (64-67) of the teaching and related teaching, and non-teaching personnel in the schools/Division Office.",
-                    4: "91-95% (60-63) of the teaching and related teaching, and non-teaching personnel in the schools/Division Office.",
-                    3: "86-90% (57-59) of the teaching and related teaching, and non-teaching personnel in the schools/Division Office.",
-                    2: "81-85% (54-56) of the teaching and related teaching, and non-teaching personnel in the schools/Division Office.",
-                    1: "80% and below (53 & below) of the teaching and related teaching, and non-teaching personnel in the schools/Division Office.",
+                    5: "96-100% (66-69) of the teaching and related teaching, and non-teaching personnel in the schools/Division Office.",
+                    4: "91-95% (63-65) of the teaching and related teaching, and non-teaching personnel in the schools/Division Office.",
+                    3: "86-90% (59-62) of the teaching and related teaching, and non-teaching personnel in the schools/Division Office.",
+                    2: "81-85% (56-58) of the teaching and related teaching, and non-teaching personnel in the schools/Division Office.",
+                    1: "80% and below (55 & below) of the teaching and related teaching, and non-teaching personnel in the schools/Division Office.",
                 },
                 "timeliness": {
                     5: "Post Program Report was submitted 1 week after the activity.",
@@ -1327,11 +1327,11 @@ IRC8A_SEED_KRAS = [
                     1: "Collected, consolidated, and examined performance reports.",
                 },
                 "efficiency": {
-                    5: "96-100% (64-67) of the schools and learning centers",
-                    4: "91-95% (60-63) of the schools and learning centers",
-                    3: "86-90% (57-59) of the schools and learning centers",
-                    2: "81-85% (54-56) of the schools and learning centers",
-                    1: "80% and below (53 & below) of the schools and learning centers",
+                    5: "96-100% (66-69) of the schools and learning centers",
+                    4: "91-95% (63-65) of the schools and learning centers",
+                    3: "86-90% (59-62) of the schools and learning centers",
+                    2: "81-85% (56-58) of the schools and learning centers",
+                    1: "80% and below (55 & below) of the schools and learning centers",
                 },
             },
         },
@@ -1369,11 +1369,11 @@ IRC8A_SEED_KRAS = [
                     1: "Developed a monitoring tool and performed on-site inspections in schools.",
                 },
                 "efficiency": {
-                    5: "96-100% (64-67) of the schools and learning centers are compliant to the prescribed standards.",
-                    4: "91-95% (60-63) of the schools and learning centers are compliant to the prescribed standards.",
-                    3: "86-90% (57-59) of the schools and learning centers are compliant to the prescribed standards.",
-                    2: "81-85% (54-56) of the schools and learning centers are compliant to the prescribed standards.",
-                    1: "80% and below (53 & below) of the schools and learning centers are compliant to the prescribed standards.",
+                    5: "96-100% (66-69) of the schools and learning centers are compliant to the prescribed standards.",
+                    4: "91-95% (63-65) of the schools and learning centers are compliant to the prescribed standards.",
+                    3: "86-90% (59-62) of the schools and learning centers are compliant to the prescribed standards.",
+                    2: "81-85% (56-58) of the schools and learning centers are compliant to the prescribed standards.",
+                    1: "80% and below (55 & below) of the schools and learning centers are compliant to the prescribed standards.",
                 },
                 "timeliness": {
                     5: "5 days before the deadline",
@@ -1416,11 +1416,11 @@ IRC8A_SEED_KRAS = [
                     1: "Released a memorandum in determining the SGC status of schools.",
                 },
                 "efficiency": {
-                    5: "91-100% (20-23) of the secondary schools provided with TA on SBM/SGC.",
-                    4: "81-90% (18-19) of the secondary schools provided with TA on SBM/SGC.",
-                    3: "71-80% (16-17) of the secondary schools provided with TA on SBM/SGC.",
-                    2: "61-70% (14-15) of the secondary schools provided with TA on SBM/SGC.",
-                    1: "60% and below (11 & below) of the secondary schools provided with TA on SBM/SGC.",
+                    5: "91-100% (23-25) of the secondary schools provided with TA on SBM/SGC.",
+                    4: "81-90% (21-22) of the secondary schools provided with TA on SBM/SGC.",
+                    3: "71-80% (18-20) of the secondary schools provided with TA on SBM/SGC.",
+                    2: "61-70% (16-17) of the secondary schools provided with TA on SBM/SGC.",
+                    1: "60% and below (15 & below) of the secondary schools provided with TA on SBM/SGC.",
                 },
             },
         },
@@ -1539,11 +1539,11 @@ IRC8A_SEED_KRAS = [
                     1: "Collected reports from schools.",
                 },
                 "efficiency": {
-                    5: "96-100% (39-41) of the Non-DEDP priority schools",
-                    4: "91-95% (37-38) of the Non-DEDP priority schools",
-                    3: "86-90% (35-36) of the Non-DEDP priority schools",
-                    2: "81-85% (33-34) of the Non-DEDP priority schools",
-                    1: "80% and below (32 & below) of the Non-DEDP priority schools",
+                    5: "96-100% (42-43) of the Non-DEDP priority schools",
+                    4: "91-95% (39-41) of the Non-DEDP priority schools",
+                    3: "86-90% (37-38) of the Non-DEDP priority schools",
+                    2: "81-85% (35-36) of the Non-DEDP priority schools",
+                    1: "80% and below (34 & below) of the Non-DEDP priority schools",
                 },
                 "timeliness": {
                     5: "5 days after each month",
@@ -2179,11 +2179,13 @@ class IRC8AReportHeader(db.Model):
 
 # ---------------------------------------------------------------------------
 # Date shown under each signatory's position in the report-signatory footer
-# (see base.html), one calendar-picked date per (tab, role) pair -- e.g.
-# irc1a's "Prepared by" date is independent of irc1b's "Prepared by" date,
-# even though both pages currently show the same preparer name (see
-# ReportPreparer above). This is what makes the date "per report page"
-# rather than a single shared value like the preparer name/position are.
+# (see base.html). "prepared_by" and "checked_by" are each ONE date shared by
+# every report page: they live in a single row whose tab_id is the sentinel
+# "_all" (SHARED_SIGNATORY_TAB in app.py), so changing either one on any page
+# changes it everywhere. Only "approving_authority" (irc8a and irc8d) is
+# still stored per tab. Rows saved before this change (one per tab) are left in
+# place but unused; the first read of a shared row is seeded from the most
+# recent of those old dates.
 #
 # role is one of SIGNATORY_ROLES in app.py: "prepared_by", "checked_by", or
 # "approving_authority" (the last one only ever appears on irc8a, matching
